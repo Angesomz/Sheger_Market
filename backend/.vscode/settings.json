@@ -1,0 +1,23 @@
+{
+    "python.defaultInterpreterPath": "${workspaceFolder}/venv/Scripts/python.exe",
+    "python.terminal.activateEnvironment": true,
+    "python.analysis.extraPaths": [
+        "${workspaceFolder}",
+        "${workspaceFolder}/apps",
+        "${workspaceFolder}/apps/users",
+        "${workspaceFolder}/apps/farms", 
+        "${workspaceFolder}/apps/products",
+        "${workspaceFolder}/apps/orders",
+        "${workspaceFolder}/apps/core"
+    ],
+    "python.analysis.diagnosticMode": "workspace",
+    "python.analysis.autoSearchPaths": true,
+    "python.analysis.useLibraryCodeForTypes": true,
+    "python.analysis.diagnosticSeverityOverrides": {
+        "reportMissingImports": "none",
+        "reportMissingModuleSource": "none"
+    },
+    "[python]": {
+        "editor.formatOnSave": true
+    }
+}

@@ -1,0 +1,108 @@
+/* src/styles/index.css */
+/* REMOVE all @tailwind and @layer directives - we're using CDN */
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+/* Base styles */
+body {
+  margin: 0;
+  font-family: 'Inter', system-ui, sans-serif;
+  background-color: #f9fafb; /* bg-gray-50 */
+  color: #111827; /* text-gray-900 */
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Custom component classes - converted from Tailwind to regular CSS */
+.btn-primary {
+  background-color: #1e40af; /* bg-sheger-primary */
+  color: white;
+  font-weight: 500;
+  padding: 0.5rem 1rem; /* py-2 px-4 */
+  border-radius: 0.5rem; /* rounded-lg */
+  transition: background-color 0.2s; /* transition-colors duration-200 */
+  border: none;
+  cursor: pointer;
+  display: inline-block;
+  text-align: center;
+  text-decoration: none;
+}
+
+.btn-primary:hover {
+  background-color: #1e3a8a; /* hover:bg-blue-800 */
+}
+
+.btn-secondary {
+  background-color: #f59e0b; /* bg-sheger-secondary */
+  color: white;
+  font-weight: 500;
+  padding: 0.5rem 1rem; /* py-2 px-4 */
+  border-radius: 0.5rem; /* rounded-lg */
+  transition: background-color 0.2s; /* transition-colors duration-200 */
+  border: none;
+  cursor: pointer;
+  display: inline-block;
+  text-align: center;
+  text-decoration: none;
+}
+
+.btn-secondary:hover {
+  background-color: #d97706; /* hover:bg-amber-600 */
+}
+
+.card {
+  background-color: white;
+  border-radius: 0.5rem; /* rounded-lg */
+  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06); /* shadow-md */
+  border: 1px solid #e5e7eb; /* border-gray-200 */
+}
+
+/* Custom animations */
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes slideUp {
+  from { 
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to { 
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.5s ease-in-out;
+}
+
+.animate-slide-up {
+  animation: slideUp 0.3s ease-out;
+}
+
+/* Utility classes for common patterns */
+.text-sheger-primary {
+  color: #1e40af;
+}
+
+.text-sheger-secondary {
+  color: #f59e0b;
+}
+
+.bg-sheger-primary {
+  background-color: #1e40af;
+}
+
+.bg-sheger-secondary {
+  background-color: #f59e0b;
+}
+
+.bg-sheger-light {
+  background-color: #f8fafc;
+}
+
+.bg-sheger-dark {
+  background-color: #1f2937;
+}

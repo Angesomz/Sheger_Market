@@ -1,0 +1,17 @@
+Django>=4.2,<5.0
+djangorestframework
+django-cors-headers
+django-filter
+djangorestframework-simplejwt
+django-debug-toolbar
+django-celery-beat
+django-celery-results
+drf-yasg
+python-dotenv
+psycopg2-binary
+redis
+celery
+whitenoise
+boto3
+django-storages
+Pillow
