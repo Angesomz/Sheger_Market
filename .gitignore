@@ -1,6 +1,26 @@
+# Virtual environments
 venv/
 venv312/
 .venv/
+
+# Python cache files
 __pycache__/
 *.pyc
+*.pyo
+*.pyd
+
+# Django / Python artifacts
+db.sqlite3
+debug.log
+logs/
+media/
+staticfiles/
+
+# VS Code
+.vscode/
+
+# Node modules (frontend)
+node_modules/
+dist/
+build/
 .env
