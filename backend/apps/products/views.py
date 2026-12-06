@@ -41,7 +41,7 @@ class ProductViewSet(ModelViewSet):
     permission_classes = [permissions.IsAuthenticatedOrReadOnly, IsFarmerOrReadOnly]
     filter_backends = [DjangoFilterBackend, filters.SearchFilter, filters.OrderingFilter]
     filterset_fields = ['category', 'farmer', 'is_organic', 'is_featured', 'status']
-    search_fields = ['name', 'description', 'farmer__first_name', 'farmer__last_name']
+    search_fields = ['name', 'description', 'category__name', 'farmer__first_name', 'farmer__last_name']
     ordering_fields = ['price', 'average_rating', 'created_at', 'total_sold']
     ordering = ['-created_at']
     
@@ -61,15 +61,17 @@ class ProductViewSet(ModelViewSet):
         min_rating = self.request.query_params.get('min_rating')
         in_stock = self.request.query_params.get('in_stock')
         
-        if min_price:
-            queryset = queryset.filter(price__gte=min_price)
-        if max_price:
-            queryset = queryset.filter(price__lte=max_price)
-        if min_rating:
-            queryset = queryset.filter(average_rating__gte=min_rating)
-        if in_stock:
+        for field, raw, lookup in (
+            ('min_price', min_price, 'price__gte'),
+            ('max_price', max_price, 'price__lte'),
+            ('min_rating', min_rating, 'average_rating__gte'),
+        ):
+            if raw not in (None, ''):
+                value = serializers.DecimalField(max_digits=12, decimal_places=2, min_value=0).run_validation(raw)
+                queryset = queryset.filter(**{lookup: value})
+        if in_stock is not None and serializers.BooleanField().run_validation(in_stock):
             queryset = queryset.filter(stock_quantity__gt=0)
-        
+
         return queryset
     
     def perform_create(self, serializer):

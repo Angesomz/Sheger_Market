@@ -1,107 +1,83 @@
-// src/context/CartContext.jsx
-import React, { createContext, useReducer } from 'react';
+import { createContext, useEffect, useState } from "react";
 
-// Create the context
-const CartContext = createContext(undefined);
+export const CartContext = createContext(undefined);
+const storageKey = "sheger.market.basket.v1";
 
-const cartReducer = (state, action) => {
-  switch (action.type) {
-    case 'ADD_TO_CART': {
-      const existingItem = state.items.find(item => item.id === action.payload.id);
-      if (existingItem) {
-        return {
-          ...state,
-          items: state.items.map(item =>
-            item.id === action.payload.id
-              ? { ...item, quantity: item.quantity + 1 }
-              : item
-          ),
-        };
-      }
-      return {
-        ...state,
-        items: [...state.items, { ...action.payload, quantity: 1 }],
-      };
-    }
-    
-    case 'REMOVE_FROM_CART': {
-      return {
-        ...state,
-        items: state.items.filter(item => item.id !== action.payload),
-      };
-    }
-    
-    case 'UPDATE_QUANTITY': {
-      return {
-        ...state,
-        items: state.items.map(item =>
-          item.id === action.payload.id
-            ? { ...item, quantity: action.payload.quantity }
-            : item
-        ),
-      };
-    }
-    
-    case 'CLEAR_CART': {
-      return {
-        ...state,
-        items: [],
-      };
-    }
-    
-    default:
-      return state;
+function readBasket() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(storageKey));
+    return Array.isArray(saved)
+      ? saved.filter(
+          (item) =>
+            item &&
+            Number.isInteger(item.id) &&
+            Number.isInteger(item.quantity) &&
+            item.quantity > 0 &&
+            Number.isFinite(Number(item.price)),
+        )
+      : [];
+  } catch {
+    return [];
   }
-};
+}
 
-// Cart Provider Component
-export const CartProvider = ({ children }) => {
-  const [state, dispatch] = useReducer(cartReducer, { items: [] });
-
-  const addToCart = (product) => {
-    dispatch({ type: 'ADD_TO_CART', payload: product });
-  };
-
-  const removeFromCart = (productId) => {
-    dispatch({ type: 'REMOVE_FROM_CART', payload: productId });
-  };
-
-  const updateQuantity = (productId, quantity) => {
-    if (quantity <= 0) {
-      removeFromCart(productId);
-    } else {
-      dispatch({ type: 'UPDATE_QUANTITY', payload: { id: productId, quantity } });
+export function CartProvider({ children }) {
+  const [items, setItems] = useState(readBasket);
+  useEffect(() => {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(items));
+    } catch {
+      /* The basket remains available in memory if storage is full. */
     }
-  };
-
-  const clearCart = () => {
-    dispatch({ type: 'CLEAR_CART' });
-  };
-
-  const getCartTotal = () => {
-    return state.items.reduce((total, item) => total + (item.price * item.quantity), 0);
-  };
-
-  const getCartItemsCount = () => {
-    return state.items.reduce((count, item) => count + item.quantity, 0);
-  };
-
+  }, [items]);
+  const addToCart = (product) =>
+    setItems((current) => {
+      const existing = current.find((item) => item.id === product.id);
+      const limit = Math.min(
+        product.stock_quantity,
+        product.max_order_quantity ?? Infinity,
+      );
+      const minimum = product.min_order_quantity || 1;
+      if (!product.is_available || minimum > limit) return current;
+      if (!existing) return [...current, { ...product, quantity: minimum }];
+      return current.map((item) =>
+        item.id === product.id
+          ? { ...product, quantity: Math.min(limit, item.quantity + 1) }
+          : item,
+      );
+    });
+  const removeFromCart = (id) =>
+    setItems((current) => current.filter((item) => item.id !== id));
+  function updateQuantity(id, quantity) {
+    if (quantity <= 0) return removeFromCart(id);
+    setItems((current) =>
+      current.map((item) =>
+        item.id === id
+          ? {
+              ...item,
+              quantity: Math.max(
+                item.min_order_quantity || 1,
+                Math.min(
+                  quantity,
+                  item.stock_quantity,
+                  item.max_order_quantity ?? Infinity,
+                ),
+              ),
+            }
+          : item,
+      ),
+    );
+  }
   const value = {
-    items: state.items,
+    items,
     addToCart,
     removeFromCart,
     updateQuantity,
-    clearCart,
-    getCartTotal,
-    getCartItemsCount,
+    clearCart: () => setItems([]),
+    getCartTotal: () =>
+      items.reduce((sum, item) => sum + Number(item.price) * item.quantity, 0),
+    getCartItemsCount: () =>
+      items.reduce((sum, item) => sum + item.quantity, 0),
   };
-
-  return (
-    <CartContext.Provider value={value}>
-      {children}
-    </CartContext.Provider>
-  );
-};
-
-// Export the context for use in the hook file
-export { CartContext };
+  return <CartContext.Provider value={value}>{children}</CartContext.Provider>;
+}

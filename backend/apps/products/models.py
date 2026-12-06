@@ -131,6 +131,11 @@ class Product(models.Model):
         return self.status == 'active' and self.stock_quantity > 0 and self.is_active
 
     @property
+    def main_image(self):
+        photo = self.images.order_by("-is_primary", "order", "created_at").first()
+        return photo.image if photo else None
+
+    @property
     def discount_percentage(self):
         """Calculate discount percentage if there's a sale price"""
         # You can extend this when you add sale_price field

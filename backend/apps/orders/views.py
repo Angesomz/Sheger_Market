@@ -199,26 +199,16 @@ class CheckoutView(APIView):
     def post(self, request):
         serializer = CheckoutSerializer(data=request.data, context={'request': request})
         
-        if serializer.is_valid():
-            try:
-                order = serializer.save()
-                
-                return Response({
-                    'message': 'Order created successfully',
-                    'order_number': order.order_number,
-                    'total_amount': order.total_amount,
-                    'payment_method': order.payment_method,
-                    'next_steps': self._get_next_steps(order)
-                })
-            
-            except Exception as e:
-                return Response(
-                    {'error': f'Checkout failed: {str(e)}'},
-                    status=status.HTTP_400_BAD_REQUEST
-                )
-        
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
-    
+        serializer.is_valid(raise_exception=True)
+        order = serializer.save()
+        return Response({
+            'message': 'Order created successfully',
+            'order_number': order.order_number,
+            'total_amount': order.total_amount,
+            'payment_method': order.payment_method,
+            'next_steps': self._get_next_steps(order),
+        })
+
     def _get_next_steps(self, order):
         """Get next steps based on payment method"""
         if order.payment_method == 'cash_on_delivery':

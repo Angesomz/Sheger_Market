@@ -6,7 +6,7 @@ djangorestframework-simplejwt
 django-debug-toolbar
 django-celery-beat
 django-celery-results
-drf-yasg
+drf-spectacular
 python-dotenv
 psycopg2-binary
 redis

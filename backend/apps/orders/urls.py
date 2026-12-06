@@ -1,6 +1,7 @@
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
 from . import views
+from .reports import AdminMarketReport
 
 # Initialize router for ViewSets
 router = DefaultRouter()
@@ -9,6 +10,7 @@ router.register(r'payments', views.PaymentViewSet, basename='payment')  # Change
 router.register(r'deliveries', views.DeliveryViewSet, basename='delivery')
 
 urlpatterns = [
+    path('admin-report/', AdminMarketReport.as_view(), name='admin-market-report'),
     # ==================== 🛒 ORDERS ====================
     path('', include(router.urls)),
     

@@ -5,6 +5,7 @@ from .models import User
 
 
 class UserRegistrationSerializer(serializers.ModelSerializer):
+    user_type = serializers.ChoiceField(choices=("customer", "farmer"))
     password = serializers.CharField(write_only=True, required=True, validators=[validate_password])
     password2 = serializers.CharField(write_only=True, required=True)
     
@@ -23,7 +24,10 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError({"password": "Password fields didn't match."})
         
         # Validate phone number uniqueness
-        if User.objects.filter(phone_number=attrs['phone_number']).exists():
+        phone = attrs.get('phone_number')
+        if phone and phone.startswith('0'):
+            attrs['phone_number'] = '+251' + phone[1:]
+        if phone and User.objects.filter(phone_number=attrs['phone_number']).exists():
             raise serializers.ValidationError({"phone_number": "A user with this phone number already exists."})
         
         return attrs
@@ -41,15 +45,15 @@ class UserRegistrationSerializer(serializers.ModelSerializer):
 
 class UserProfileSerializer(serializers.ModelSerializer):
     full_name = serializers.ReadOnlyField()
-    address = serializers.ReadOnlyField()
-    age = serializers.ReadOnlyField()
+    address = serializers.ReadOnlyField(source='get_address')
+    age = serializers.ReadOnlyField(source='get_age')
     
     class Meta:
         model = User
         fields = ('id', 'username', 'email', 'phone_number', 'first_name', 'last_name',
                  'full_name', 'user_type', 'profile_picture', 'date_of_birth', 'gender',
                  'sub_city', 'woreda', 'house_number', 'address', 'age', 'is_verified',
-                 'created_at', 'last_login')
+                 'created_at', 'last_login', 'is_staff')
         read_only_fields = ('id', 'username', 'created_at', 'last_login', 'is_verified')
 
 

@@ -181,7 +181,7 @@ export const AuthProvider = ({ children }) => {
       
       const newTokens = await authService.refreshToken(refreshToken);
       localStorage.setItem('accessToken', newTokens.access);
-      localStorage.setItem('refreshToken', newTokens.refresh);
+      if (newTokens.refresh) localStorage.setItem('refreshToken', newTokens.refresh);
       
       const userData = await authService.getProfile();
       setUser(enhanceUserData(userData));
@@ -290,7 +290,8 @@ export const AuthProvider = ({ children }) => {
       await handleAuthError(error);
       return { 
         success: false, 
-        error: error.message || 'Enhanced registration failed'
+        fields: error.response?.data,
+        error: error.message || 'Account creation failed'
       };
     } finally {
       setLoading(false);

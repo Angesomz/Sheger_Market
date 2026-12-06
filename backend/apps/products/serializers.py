@@ -1,5 +1,6 @@
 from rest_framework import serializers
 from django.core.validators import MinValueValidator, MaxValueValidator
+from django.db import transaction
 from django.db.models import Avg
 from .models import Product, Category, ProductImage, ProductReview, Wishlist
 from apps.users.models import User
@@ -91,11 +92,21 @@ class ProductDetailSerializer(ProductSerializer):
 
 
 class ProductCreateSerializer(serializers.ModelSerializer):
+    photo = serializers.ImageField(required=False, write_only=True)
+
+    @transaction.atomic
+    def create(self, validated_data):
+        photo = validated_data.pop('photo', None)
+        product = super().create(validated_data)
+        if photo:
+            ProductImage.objects.create(product=product, image=photo, is_primary=True, alt_text=product.name)
+        return product
+
     class Meta:
         model = Product
-        fields = ('name', 'description', 'category', 'price', 'unit', 
+        fields = ('id', 'name', 'description', 'category', 'price', 'unit',
                  'stock_quantity', 'min_order_quantity', 'max_order_quantity',
-                 'is_organic', 'status')
+                 'is_organic', 'status', 'photo')
     
     def validate_price(self, value):
         if value <= 0:

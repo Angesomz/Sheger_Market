@@ -1,3 +1,5 @@
+from decimal import Decimal, ROUND_HALF_UP
+from django.db.models import F
 from rest_framework import serializers
 from django.core.validators import MinValueValidator
 from django.db import transaction
@@ -92,60 +94,14 @@ class OrderCreateSerializer(serializers.ModelSerializer):
     
     @transaction.atomic
     def create(self, validated_data):
-        items_data = validated_data.pop('items')
-        customer = self.context['request'].user
-        
-        # Calculate order totals
-        subtotal = 0
-        order_items = []
-        
-        for item_data in items_data:
-            product = item_data['product']
-            quantity = item_data['quantity']
-            unit_price = product.price
-            
-            total_price = quantity * unit_price
-            subtotal += total_price
-            
-            order_items.append(OrderItem(
-                product=product,
-                farmer=product.farm.owner,  # Assuming product has farm with owner
-                quantity=quantity,
-                unit_price=unit_price,
-                total_price=total_price,
-                product_name=product.name,
-                product_description=product.description,
-                farmer_name=product.farm.owner.get_display_name() if product.farm else "Unknown Farmer"
-            ))
-        
-        # Calculate delivery fee (simplified - you can make this more complex)
-        delivery_fee = 50  # Fixed delivery fee for now
-        tax_amount = subtotal * 0.15  # 15% tax
-        total_amount = subtotal + delivery_fee + tax_amount
-        
-        # Create order
-        order = Order.objects.create(
-            customer=customer,
-            subtotal=subtotal,
-            delivery_fee=delivery_fee,
-            tax_amount=tax_amount,
-            total_amount=total_amount,
-            customer_phone=validated_data.get('customer_phone', customer.phone_number),
-            customer_email=validated_data.get('customer_email', customer.email),
-            **{k: v for k, v in validated_data.items() if k != 'items'}
-        )
-        
-        # Create order items
-        for order_item in order_items:
-            order_item.order = order
-            order_item.save()
-            
-            # Update product stock
-            product = order_item.product
-            product.stock_quantity -= order_item.quantity
-            product.save()
-        
-        return order
+        fields = {key: value for key, value in validated_data.items() if key != 'customer'}
+        fields['items'] = [
+            {'product_id': item['product'].pk, 'quantity': item['quantity']}
+            for item in fields['items']
+        ]
+        checkout = CheckoutSerializer(data=fields, context=self.context)
+        checkout.is_valid(raise_exception=True)
+        return checkout.save()
 
 
 class OrderSerializer(serializers.ModelSerializer):
@@ -201,7 +157,7 @@ class CartItemSerializer(serializers.Serializer):
     
     def validate_product_id(self, value):
         try:
-            product = Product.objects.get(pk=value, is_available=True)
+            product = Product.objects.get(pk=value, is_active=True, status="active")
             if product.stock_quantity == 0:
                 raise serializers.ValidationError("Product is out of stock")
             return value
@@ -242,16 +198,10 @@ class CheckoutSerializer(serializers.Serializer):
         if not attrs.get('items'):
             raise serializers.ValidationError("Cart cannot be empty")
         
-        # Validate stock and quantities
-        for item in attrs['items']:
-            product = Product.objects.get(pk=item['product_id'])
-            quantity = item['quantity']
-            
-            if quantity > product.stock_quantity:
-                raise serializers.ValidationError(
-                    f"Not enough stock for {product.name}. Available: {product.stock_quantity}"
-                )
-        
+        product_ids = [item['product_id'] for item in attrs['items']]
+        if len(product_ids) != len(set(product_ids)):
+            raise serializers.ValidationError("Each product may appear only once.")
+
         return attrs
     
     @transaction.atomic
@@ -264,26 +214,35 @@ class CheckoutSerializer(serializers.Serializer):
         order_items = []
         
         for item_data in items_data:
-            product = Product.objects.get(pk=item_data['product_id'])
+            product = Product.objects.select_related('farmer').get(pk=item_data['product_id'])
             quantity = item_data['quantity']
+            if quantity < product.min_order_quantity or (
+                product.max_order_quantity is not None and quantity > product.max_order_quantity
+            ):
+                raise serializers.ValidationError(f"Quantity outside the order limits for {product.name}.")
+            reserved = Product.objects.filter(
+                pk=product.pk, status='active', is_active=True, stock_quantity__gte=quantity
+            ).update(stock_quantity=F('stock_quantity') - quantity, total_sold=F('total_sold') + quantity)
+            if not reserved:
+                raise serializers.ValidationError(f"{product.name} is no longer available in that quantity.")
             unit_price = product.price
             total_price = quantity * unit_price
             subtotal += total_price
             
             order_items.append({
                 'product': product,
-                'farmer': product.farm.owner,  # Assuming product has farm with owner
+                'farmer': product.farmer,
                 'quantity': quantity,
                 'unit_price': unit_price,
                 'total_price': total_price,
                 'product_name': product.name,
                 'product_description': product.description,
-                'farmer_name': product.farm.owner.get_display_name() if product.farm else "Unknown Farmer"
+                'farmer_name': product.farmer.get_display_name()
             })
         
         # Calculate fees
         delivery_fee = 50  # Fixed delivery fee
-        tax_amount = subtotal * 0.15  # 15% tax
+        tax_amount = (subtotal * Decimal("0.15")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)  # 15% tax
         total_amount = subtotal + delivery_fee + tax_amount
         
         # Create order
@@ -300,9 +259,4 @@ class CheckoutSerializer(serializers.Serializer):
         for item_data in order_items:
             OrderItem.objects.create(order=order, **item_data)
             
-            # Update product stock
-            product = item_data['product']
-            product.stock_quantity -= item_data['quantity']
-            product.save()
-        
         return order
